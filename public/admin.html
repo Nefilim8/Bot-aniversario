@@ -75,11 +75,11 @@
 
       <section id="tab-aniv" class="section">
         <h2>Adicionar</h2>
-        <p class="sub">Use para cadastrar alguém sem o formulário público, ou para corrigir uma data (apague e adicione de novo).</p>
+        <p class="sub">Use para cadastrar alguém sem o formulário público. Para corrigir uma data, apague o cadastro e adicione de novo.</p>
         <form id="formAniv" class="stack">
           <input name="name" placeholder="Nome" maxlength="40" required autocomplete="off">
           <input name="id" placeholder="ID do Discord (17 a 20 números)" inputmode="numeric" pattern="\d{17,20}" required autocomplete="off">
-          <input name="date" placeholder="MM-DD (ex: 07-15)" pattern="\d{2}-\d{2}" required autocomplete="off">
+          <input name="date" placeholder="DD/MM (ex: 15/07)" pattern="\d{2}/\d{2}" required autocomplete="off">
           <div><button type="submit">Adicionar</button></div>
         </form>
         <p id="anivMsg" class="msg"></p>
@@ -171,6 +171,12 @@
     async function erroDe(res) {
       try { return (await res.json()).error || "Erro"; } catch { return "Erro"; }
     }
+
+    // Converte DD/MM (como o usuário digita) para MM-DD (formato guardado no sistema)
+    const paraSistema = (v) => {
+      const m = v.trim().match(/^(\d{2})\/(\d{2})$/);
+      return m ? `${m[2]}-${m[1]}` : v;
+    };
 
     async function carregar() {
       const res = await api();
@@ -302,6 +308,7 @@
     $("formAniv").addEventListener("submit", async (e) => {
       e.preventDefault();
       const dados = Object.fromEntries(new FormData(e.target));
+      dados.date = paraSistema(dados.date);
       const res = await api({ action: "add-birthday", ...dados });
       if (res.ok) {
         setMsg($("anivMsg"), "Adicionado.", true);
