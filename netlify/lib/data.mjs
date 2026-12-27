@@ -1,7 +1,7 @@
-// Aceita DD-MM-AAAA, DD/MM/AAAA, DD-MM ou DD/MM (o ano é opcional)
+// Aceita DD/MM/AAAA, DD-MM-AAAA, DD/MM ou DD-MM (o ano é opcional)
 export function lerData(texto) {
   const m = String(texto || "").trim().match(/^(\d{1,2})[-\/](\d{1,2})(?:[-\/](\d{4}))?$/);
-  if (!m) return { erro: "Use o formato DD-MM-AAAA (o ano é opcional)." };
+  if (!m) return { erro: "Use o formato DD/MM/AAAA (o ano é opcional)." };
 
   const dia = Number(m[1]);
   const mes = Number(m[2]);
