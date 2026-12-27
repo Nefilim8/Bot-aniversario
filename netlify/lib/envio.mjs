@@ -1,6 +1,20 @@
 import { getStore } from "@netlify/blobs";
 
-const DEFAULT_MESSAGES = ["🎂 Hoje é aniversário de {mention}! Parabéns! 🎉"];
+// Use {name} para o nome da pessoa e {user} (ou {mention}) para marcá-la
+const DEFAULT_MESSAGES = [
+  "🎂 Hoje é dia de festa! Parabéns, {name}! Que seu dia seja incrível 🎉 {user}",
+  "🥳 Mais um ano de vida pra {name}! Parabéns! {user}",
+  "🎈 Hoje tem bolo, abraço e muita alegria: feliz aniversário, {name}! {user}",
+  "🎁 Atenção, pessoal: hoje é aniversário do {name}! Desejem tudo de bom pra {user}!",
+  "🍰 Parabéns, {name}! Que o novo ano venha cheio de coisas boas. {user}",
+  "🎉 Chegou o dia do {name}! Vamos cantar parabéns? {user}",
+  "✨ Feliz aniversário, {name}! Que você realize tudo o que sonha. {user}",
+  "🥂 Brindando à sua vida, {name}! Parabéns! {user}",
+  "🎊 Hoje o servidor inteiro comemora: feliz aniversário, {name}! {user}",
+  "🌟 Mais um ano de histórias boas. Parabéns, {name}! {user}",
+  "🎂 Dia de ser celebrado! Feliz aniversário, {name}! Aproveite o seu dia. {user}",
+  "💜 {name}, que seu aniversário seja tão especial quanto você. Parabéns! {user}",
+];
 
 const isLeap = (y) => (y % 4 === 0 && y % 100 !== 0) || y % 400 === 0;
 const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
@@ -11,7 +25,10 @@ const dataBrasilia = () => {
 };
 
 const montar = (modelo, p) =>
-  modelo.replaceAll("{mention}", `<@${p.id}>`).replaceAll("{name}", p.name);
+  modelo
+    .replaceAll("{user}", `<@${p.id}>`)
+    .replaceAll("{mention}", `<@${p.id}>`)
+    .replaceAll("{name}", p.name);
 
 async function carregarConfig() {
   const cfg = getStore("config");
