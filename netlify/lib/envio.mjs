@@ -1,4 +1,5 @@
 import { getStore } from "@netlify/blobs";
+import { atualizarCargo } from "./cargo.mjs";
 
 // Use {name} para o nome, {user} (ou {mention}) para marcar a pessoa
 // e {idade} para a idade (só sai se a pessoa informou o ano)
@@ -67,21 +68,28 @@ async function postar(webhook, content, users = []) {
   return res.ok;
 }
 
-// Envio de verdade: usado pelo agendamento e pelo botão "Enviar agora"
+// Envio de verdade: usado pelo agendamento das 00:01 e pelo botão "Enviar agora".
+// Antes de postar, atualiza o cargo "Aniversariante do dia".
 export async function enviarHoje() {
+  const hoje = await aniversariantesHoje();
+
+  const cargo = await atualizarCargo(hoje.map((p) => p.id)).catch((e) => ({
+    ok: false,
+    motivo: e.message,
+  }));
+
   const { webhook, messages } = await carregarConfig();
   if (!webhook) throw new Error("Webhook dos parabéns não configurado");
   const { year: anoAtual } = dataBrasilia();
 
-  const hoje = await aniversariantesHoje();
   let enviados = 0;
   for (const p of hoje) {
     if (await postar(webhook, montar(pick(messages), p, anoAtual), [p.id])) enviados++;
   }
-  return { aniversariantes: hoje.length, enviados };
+  return { aniversariantes: hoje.length, enviados, cargo };
 }
 
-// Simulação: não envia nada, só mostra o que sairia hoje
+// Simulação: não envia nada e não mexe em cargos
 export async function simularHoje() {
   const { messages } = await carregarConfig();
   const { month, day, year: anoAtual } = dataBrasilia();
@@ -102,7 +110,6 @@ export async function testarWebhook() {
   const { webhook, messages } = await carregarConfig();
   if (!webhook) throw new Error("Webhook dos parabéns não configurado. Salve o link na aba Webhooks.");
 
-  const { year } = dataBrasilia();
   const texto = pick(messages)
     .replaceAll("{user}", "@Fulano")
     .replaceAll("{mention}", "@Fulano")
