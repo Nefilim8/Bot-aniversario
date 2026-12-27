@@ -66,7 +66,7 @@
     <div id="painel" class="hidden">
       <nav class="tabs">
         <button class="tab on" data-tab="aniv">Aniversários</button>
-        <button class="tab" data-tab="webhook">Webhook</button>
+        <button class="tab" data-tab="webhook">Webhooks</button>
         <button class="tab" data-tab="msgs">Mensagens</button>
         <button class="tab" data-tab="teste">Teste</button>
       </nav>
@@ -89,14 +89,24 @@
       </section>
 
       <section id="tab-webhook" class="section hidden">
-        <h2>Link do webhook</h2>
-        <p class="sub">Cole o link do canal aqui. Ele fica guardado no servidor e não é mostrado inteiro. Para trocar, cole um novo.</p>
+        <h2>Webhook dos parabéns</h2>
+        <p class="sub">Canal onde o bot posta os parabéns do dia.</p>
         <p class="sub">Atual: <code id="whAtual">nenhum</code></p>
         <form id="formWh" class="stack">
           <input name="url" placeholder="https://discord.com/api/webhooks/..." required autocomplete="off">
           <div><button type="submit">Salvar webhook</button></div>
         </form>
         <p id="whMsg" class="msg"></p>
+
+        <h2 style="margin-top:28px">Webhook da lista</h2>
+        <p class="sub">Canal onde fica a lista de aniversários, de janeiro a dezembro. Ela é atualizada sozinha sempre que alguém é cadastrado, editado ou apagado. Se trocar o link, a lista antiga continua no canal anterior.</p>
+        <p class="sub">Atual: <code id="listaAtual">nenhum</code></p>
+        <form id="formLista" class="stack">
+          <input name="url" placeholder="https://discord.com/api/webhooks/..." required autocomplete="off">
+          <div><button type="submit">Salvar e atualizar lista</button></div>
+        </form>
+        <div style="margin-top:10px"><button class="btn2" id="btnAtualizarLista">Atualizar lista agora</button></div>
+        <p id="listaMsg" class="msg"></p>
       </section>
 
       <section id="tab-msgs" class="section hidden">
@@ -121,7 +131,7 @@
           </div>
           <div>
             <button class="btn2" id="btnTesteWh">Mensagem de teste no canal</button>
-            <p class="sub" style="margin:6px 0 0">Posta uma mensagem de teste no canal do webhook salvo. Use para confirmar a ligação.</p>
+            <p class="sub" style="margin:6px 0 0">Posta uma mensagem de teste no canal dos parabéns. Use para confirmar a ligação.</p>
           </div>
           <div>
             <button class="btn2 perigo" id="btnEnviar">Enviar parabéns de hoje agora</button>
@@ -163,6 +173,7 @@
       const data = await res.json();
       renderAniversarios(data.items);
       $("whAtual").textContent = data.hasWebhook ? data.webhookMasked : "nenhum";
+      $("listaAtual").textContent = data.hasLista ? data.listaMasked : "nenhum";
       renderMensagens(data.messages);
       $("login").classList.add("hidden");
       $("painel").classList.remove("hidden");
@@ -260,13 +271,33 @@
       const url = new FormData(e.target).get("url");
       const res = await api({ action: "set-webhook", url });
       if (res.ok) {
-        setMsg($("whMsg"), "Webhook salvo.", true);
+        setMsg($("whMsg"), "Webhook dos parabéns salvo.", true);
         e.target.reset();
         carregar();
       } else {
         setMsg($("whMsg"), await erroDe(res));
       }
     });
+
+    $("formLista").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const url = new FormData(e.target).get("url");
+      const res = await api({ action: "set-lista-webhook", url });
+      if (!res.ok) return setMsg($("listaMsg"), await erroDe(res));
+      const d = await res.json();
+      if (d.lista?.ok) setMsg($("listaMsg"), "Link salvo e lista atualizada.", true);
+      else setMsg($("listaMsg"), "Link salvo, mas a lista não atualizou: " + (d.lista?.motivo || "erro"));
+      e.target.reset();
+      carregar();
+    });
+
+    $("btnAtualizarLista").onclick = async () => {
+      const res = await api({ action: "update-lista" });
+      if (!res.ok) return setMsg($("listaMsg"), await erroDe(res));
+      const d = await res.json();
+      if (d.ok) setMsg($("listaMsg"), `Lista atualizada em ${d.mensagens} mensagem(ns).`, true);
+      else setMsg($("listaMsg"), d.motivo || "Erro");
+    };
 
     $("formMsg").addEventListener("submit", async (e) => {
       e.preventDefault();
