@@ -21,6 +21,7 @@
       border: 1px solid var(--line); background: var(--card); color: var(--text); outline: none;
     }
     textarea { resize: vertical; min-height: 70px; }
+    textarea.grande { min-height: 180px; font-family: ui-monospace, Consolas, monospace; font-size: .88rem; }
     input:focus, textarea:focus { border-color: var(--accent); }
     button {
       padding: 10px 16px; border: 0; border-radius: 10px; cursor: pointer; white-space: nowrap;
@@ -75,7 +76,7 @@
       </nav>
 
       <section id="tab-aniv" class="section">
-        <h2>Adicionar</h2>
+        <h2>Adicionar uma pessoa</h2>
         <p class="sub">Use para cadastrar alguém sem o formulário público. O ano é opcional; se informar, a idade pode aparecer nas mensagens. Para corrigir uma data, apague o cadastro e adicione de novo.</p>
         <form id="formAniv" class="stack">
           <input name="name" placeholder="Nome" maxlength="40" required autocomplete="off">
@@ -85,7 +86,16 @@
         </form>
         <p id="anivMsg" class="msg"></p>
 
-        <h2 style="margin-top:22px">Cadastros</h2>
+        <h2 style="margin-top:26px">Cadastrar várias de uma vez</h2>
+        <p class="sub">Cole uma pessoa por linha, no formato <code>Nome, ID, DD/MM/AAAA</code>. Pode copiar direto de uma planilha (as colunas separadas por tab também funcionam). Sem o ano, deixe só <code>Nome, ID, DD/MM</code>.</p>
+        <div class="stack">
+          <textarea id="massa" class="grande" placeholder="Ana, 123456789012345678, 15/07/1990&#10;Bruno, 234567890123456789, 03/11&#10;Carla, 345678901234567890, 28/02/2001"></textarea>
+          <div><button id="btnMassa">Cadastrar todos</button></div>
+        </div>
+        <p id="massaMsg" class="msg"></p>
+        <div id="massaSaida" class="saida hidden"></div>
+
+        <h2 style="margin-top:26px">Cadastros</h2>
         <div id="total" class="sub"></div>
         <div id="lista" class="list"></div>
         <p id="vazio" class="vazio hidden">Nenhum cadastro ainda.</p>
@@ -136,7 +146,7 @@
           </div>
           <div>
             <button class="btn2" id="btnTesteWh">Mensagem de teste no canal</button>
-            <p class="sub" style="margin:6px 0 0">Posta uma mensagem de teste no canal dos parabéns. Use para confirmar a ligação.</p>
+            <p class="sub" style="margin:6px 0 0">Posta uma mensagem de exemplo no canal dos parabéns, sem marcar ninguém.</p>
           </div>
           <div>
             <button class="btn2 perigo" id="btnEnviar">Enviar parabéns de hoje agora</button>
@@ -322,6 +332,42 @@
         setMsg($("anivMsg"), await erroDe(res));
       }
     });
+
+    // Cadastro em massa: mostra o que entrou e o que ficou de fora, com o motivo
+    $("btnMassa").onclick = async () => {
+      const texto = $("massa").value;
+      if (!texto.trim()) return setMsg($("massaMsg"), "Cole pelo menos uma linha.");
+      $("btnMassa").disabled = true;
+      const res = await api({ action: "bulk-add", text: texto });
+      $("btnMassa").disabled = false;
+      if (!res.ok) return setMsg($("massaMsg"), await erroDe(res));
+
+      const d = await res.json();
+      setMsg($("massaMsg"), `${d.adicionados} cadastro(s) adicionado(s).`, d.adicionados > 0);
+
+      const box = $("massaSaida");
+      box.textContent = "";
+      if (d.pulados.length === 0) {
+        box.classList.add("hidden");
+      } else {
+        box.classList.remove("hidden");
+        const titulo = document.createElement("div");
+        titulo.className = "linha";
+        titulo.textContent = `${d.pulados.length} linha(s) não entraram:`;
+        box.append(titulo);
+        d.pulados.forEach((p) => {
+          const l = document.createElement("div");
+          l.className = "linha";
+          l.textContent = `Linha ${p.linha}: ${p.motivo}. (${p.texto})`;
+          box.append(l);
+        });
+      }
+
+      if (d.adicionados > 0) {
+        $("massa").value = "";
+        carregar();
+      }
+    };
 
     $("formWh").addEventListener("submit", async (e) => {
       e.preventDefault();
