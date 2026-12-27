@@ -50,8 +50,9 @@
       <input id="id" name="id" inputmode="numeric" pattern="\d{17,20}" required autocomplete="off">
       <div class="hint">Configurações → Avançado → Modo Desenvolvedor. Depois clique com o botão direito no seu nome e escolha "Copiar ID do usuário".</div>
 
-      <label for="date">Aniversário (dia/mês)</label>
-      <input id="date" name="date" placeholder="DD/MM (ex: 15/07)" pattern="\d{2}/\d{2}" required autocomplete="off">
+      <label for="date">Aniversário</label>
+      <input id="date" name="date" placeholder="DD-MM-AAAA (ex: 15-07-1990)" pattern="\d{1,2}[-/]\d{1,2}([-/]\d{4})?" required autocomplete="off">
+      <div class="hint">O ano é opcional. Se informar, o aviso de parabéns pode mostrar a idade.</div>
 
       <button type="submit">Salvar</button>
     </form>
@@ -63,17 +64,10 @@
     const msg = document.getElementById("msg");
     const btn = form.querySelector("button");
 
-    // Converte DD/MM para MM-DD, que é o formato guardado no sistema
-    const paraSistema = (v) => {
-      const m = v.trim().match(/^(\d{2})\/(\d{2})$/);
-      return m ? `${m[2]}-${m[1]}` : v;
-    };
-
     form.addEventListener("submit", async (e) => {
       e.preventDefault();
       btn.disabled = true;
       const dados = Object.fromEntries(new FormData(form));
-      dados.date = paraSistema(dados.date);
       const res = await fetch("/.netlify/functions/cadastrar", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
