@@ -134,8 +134,12 @@
             <p class="sub" style="margin:6px 0 0">Posta uma mensagem de teste no canal dos parabéns. Use para confirmar a ligação.</p>
           </div>
           <div>
-            <button class="btn2 perigo" id="btnEnviar">Enviar parabéns de hoje agora</button>
+            <button class="btn2perigo" id="btnEnviar">Enviar parabéns de hoje agora</button>
             <p class="sub" style="margin:6px 0 0">Posta de verdade no canal. Use só se quiser disparar fora do horário.</p>
+          </div>
+          <div>
+            <button class="btn2" id="btnRegistrar">Registrar comando /aniversario</button>
+            <p class="sub" style="margin:6px 0 0">Faça uma vez, depois que o app estiver no servidor. Pode levar até 1 hora para o comando aparecer no Discord.</p>
           </div>
         </div>
         <p id="testeMsg" class="msg"></p>
@@ -350,6 +354,12 @@
       } else {
         setMsg($("testeMsg"), await erroDe(res));
       }
+    };
+
+    $("btnRegistrar").onclick = async () => {
+      const res = await api({ action: "register-command" });
+      if (res.ok) setMsg($("testeMsg"), "Comando registrado. Pode levar até 1 hora para aparecer no Discord.", true);
+      else setMsg($("testeMsg"), await erroDe(res));
     };
   </script>
 </body>
