@@ -1,4 +1,5 @@
 import { getStore } from "@netlify/blobs";
+import { atualizarLista } from "../lib/lista.mjs";
 
 export default async (req) => {
   if (req.method !== "POST") {
@@ -28,5 +29,9 @@ export default async (req) => {
   }
 
   await store.setJSON(id, { id, name: name.trim(), date });
+
+  // Atualiza a lista no canal; se falhar, o cadastro continua salvo
+  await atualizarLista().catch(() => {});
+
   return Response.json({ ok: true });
 };
