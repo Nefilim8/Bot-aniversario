@@ -78,6 +78,9 @@ export default async (req) => {
       if (!name || name.trim().length === 0 || name.length > 40)
         return json({ error: "Nome inválido" }, 400);
       if (!validDate(date)) return json({ error: "Data inválida" }, 400);
+      // Um ID só pode ter um cadastro: para corrigir, apague antes
+      if (await birthdays.get(id, { type: "json" }))
+        return json({ error: "Este ID já tem um aniversário cadastrado. Apague o cadastro antes de adicionar de novo." }, 409);
       await birthdays.setJSON(id, { id, name: name.trim(), date });
       await atualizarLista().catch(() => {});
       return json({ ok: true });
