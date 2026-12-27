@@ -1,5 +1,6 @@
 import { getStore } from "@netlify/blobs";
 import { createHash, timingSafeEqual } from "node:crypto";
+import { enviarHoje, simularHoje, testarWebhook } from "../lib/envio.mjs";
 
 const isAdmin = (req) => {
   const given = req.headers.get("x-admin-secret") || "";
@@ -96,6 +97,28 @@ export default async (req) => {
       list.splice(i, 1);
       await config.setJSON("messages", list);
       return json({ ok: true });
+    }
+
+    // ---- Modo de teste ----
+
+    case "test-webhook": {
+      try {
+        await testarWebhook();
+        return json({ ok: true });
+      } catch (e) {
+        return json({ error: e.message }, 400);
+      }
+    }
+
+    case "preview-today":
+      return json(await simularHoje());
+
+    case "send-today": {
+      try {
+        return json({ ok: true, ...(await enviarHoje()) });
+      } catch (e) {
+        return json({ error: e.message }, 400);
+      }
     }
 
     default:
