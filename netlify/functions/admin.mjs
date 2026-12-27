@@ -2,6 +2,7 @@ import { getStore } from "@netlify/blobs";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { DEFAULT_MESSAGES, enviarHoje, simularHoje, testarWebhook } from "../lib/envio.mjs";
 import { atualizarLista } from "../lib/lista.mjs";
+import { lerData } from "../lib/data.mjs";
 
 const isAdmin = (req) => {
   const given = req.headers.get("x-admin-secret") || "";
@@ -15,15 +16,7 @@ const isAdmin = (req) => {
 const json = (body, status = 200) => Response.json(body, { status });
 
 const ID_RE = /^\d{17,20}$/;
-const DATE_RE = /^\d{2}-\d{2}$/;
 const WEBHOOK_RE = /^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\/\d+\/[\w-]+$/;
-
-const validDate = (date) => {
-  if (!DATE_RE.test(date)) return false;
-  const [m, d] = date.split("-").map(Number);
-  const c = new Date(Date.UTC(2000, m - 1, d));
-  return c.getUTCMonth() === m - 1 && c.getUTCDate() === d;
-};
 
 const maskWebhook = (url) => (url ? `…${url.slice(-6)}` : "");
 
@@ -73,15 +66,16 @@ export default async (req) => {
 
   switch (body.action) {
     case "add-birthday": {
-      const { id, name, date } = body;
+      const { id, name } = body;
       if (!ID_RE.test(id)) return json({ error: "ID inválido" }, 400);
       if (!name || name.trim().length === 0 || name.length > 40)
         return json({ error: "Nome inválido" }, 400);
-      if (!validDate(date)) return json({ error: "Data inválida" }, 400);
+      const data = lerData(body.date);
+      if (data.erro) return json({ error: data.erro }, 400);
       // Um ID só pode ter um cadastro: para corrigir, apague antes
       if (await birthdays.get(id, { type: "json" }))
         return json({ error: "Este ID já tem um aniversário cadastrado. Apague o cadastro antes de adicionar de novo." }, 409);
-      await birthdays.setJSON(id, { id, name: name.trim(), date });
+      await birthdays.setJSON(id, { id, name: name.trim(), date: data.date, year: data.year });
       await atualizarLista().catch(() => {});
       return json({ ok: true });
     }
@@ -178,7 +172,7 @@ export default async (req) => {
                 {
                   type: 3,
                   name: "data",
-                  description: "Dia e mês, ex: 15/07",
+                  description: "Dia-mês-ano (ano opcional). Ex: 15-07-1990",
                   required: true,
                 },
               ],
