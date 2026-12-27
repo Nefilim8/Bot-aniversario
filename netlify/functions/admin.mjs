@@ -1,6 +1,6 @@
 import { getStore } from "@netlify/blobs";
 import { createHash, timingSafeEqual } from "node:crypto";
-import { enviarHoje, simularHoje, testarWebhook } from "../lib/envio.mjs";
+import { DEFAULT_MESSAGES, enviarHoje, simularHoje, testarWebhook } from "../lib/envio.mjs";
 import { atualizarLista } from "../lib/lista.mjs";
 
 const isAdmin = (req) => {
@@ -27,6 +27,19 @@ const validDate = (date) => {
 
 const maskWebhook = (url) => (url ? `…${url.slice(-6)}` : "");
 
+// Lista que o painel edita: as personalizadas, ou as padrão se não houver nenhuma
+const baseMensagens = async (config) => {
+  const custom = await config.get("messages", { type: "json" });
+  return custom?.length ? custom : [...DEFAULT_MESSAGES];
+};
+
+const textoValido = (text) => {
+  const t = (text || "").trim();
+  if (!t) return { erro: "Mensagem vazia" };
+  if (t.length > 300) return { erro: "Máximo de 300 caracteres" };
+  return { texto: t };
+};
+
 export default async (req) => {
   if (!isAdmin(req)) return json({ error: "Senha incorreta" }, 401);
 
@@ -42,14 +55,15 @@ export default async (req) => {
 
     const webhook = (await config.get("webhook")) || "";
     const lista = await config.get("lista", { type: "json" });
-    const messages = (await config.get("messages", { type: "json" })) || [];
+    const custom = (await config.get("messages", { type: "json" })) || [];
     return json({
       items,
       webhookMasked: maskWebhook(webhook),
       hasWebhook: !!webhook,
       listaMasked: maskWebhook(lista?.url || ""),
       hasLista: !!lista?.url,
-      messages,
+      messages: custom.length ? custom : DEFAULT_MESSAGES,
+      usingDefault: custom.length === 0,
     });
   }
 
@@ -102,19 +116,32 @@ export default async (req) => {
       }
     }
 
+    // ---- Mensagens ----
+
     case "add-message": {
-      const text = (body.text || "").trim();
-      if (!text) return json({ error: "Mensagem vazia" }, 400);
-      if (text.length > 300) return json({ error: "Máximo de 300 caracteres" }, 400);
-      const list = (await config.get("messages", { type: "json" })) || [];
+      const { texto, erro } = textoValido(body.text);
+      if (erro) return json({ error: erro }, 400);
+      const list = await baseMensagens(config);
       if (list.length >= 50) return json({ error: "Limite de 50 mensagens" }, 400);
-      list.push(text);
+      list.push(texto);
+      await config.setJSON("messages", list);
+      return json({ ok: true });
+    }
+
+    case "update-message": {
+      const { texto, erro } = textoValido(body.text);
+      if (erro) return json({ error: erro }, 400);
+      const list = await baseMensagens(config);
+      const i = Number(body.index);
+      if (!Number.isInteger(i) || i < 0 || i >= list.length)
+        return json({ error: "Índice inválido" }, 400);
+      list[i] = texto;
       await config.setJSON("messages", list);
       return json({ ok: true });
     }
 
     case "delete-message": {
-      const list = (await config.get("messages", { type: "json" })) || [];
+      const list = await baseMensagens(config);
       const i = Number(body.index);
       if (!Number.isInteger(i) || i < 0 || i >= list.length)
         return json({ error: "Índice inválido" }, 400);
@@ -123,10 +150,15 @@ export default async (req) => {
       return json({ ok: true });
     }
 
+    case "reset-messages": {
+      // Lista vazia faz o bot voltar a usar as mensagens padrão
+      await config.setJSON("messages", []);
+      return json({ ok: true });
+    }
+
     // ---- Comando do Discord ----
 
     case "register-command": {
-      // Registra o /aniversario no Discord. Feito uma vez; pode levar até 1 hora para aparecer.
       const res = await fetch(
         `https://discord.com/api/v10/applications/${process.env.DISCORD_APP_ID}/commands`,
         {
@@ -141,7 +173,7 @@ export default async (req) => {
               description: "Cadastra seu aniversário",
               options: [
                 {
-                  type: 3, // texto
+                  type: 3,
                   name: "data",
                   description: "Dia e mês, ex: 15/07",
                   required: true,
