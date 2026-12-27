@@ -1,0 +1,104 @@
+import { getStore } from "@netlify/blobs";
+import { createHash, timingSafeEqual } from "node:crypto";
+
+const isAdmin = (req) => {
+  const given = req.headers.get("x-admin-secret") || "";
+  const expected = process.env.ADMIN_SECRET || "";
+  if (!expected) return false;
+  const a = createHash("sha256").update(given).digest();
+  const b = createHash("sha256").update(expected).digest();
+  return timingSafeEqual(a, b);
+};
+
+const json = (body, status = 200) => Response.json(body, { status });
+
+const ID_RE = /^\d{17,20}$/;
+const DATE_RE = /^\d{2}-\d{2}$/;
+const WEBHOOK_RE = /^https:\/\/(discord\.com|discordapp\.com)\/api\/webhooks\/\d+\/[\w-]+$/;
+
+const validDate = (date) => {
+  if (!DATE_RE.test(date)) return false;
+  const [m, d] = date.split("-").map(Number);
+  const c = new Date(Date.UTC(2000, m - 1, d));
+  return c.getUTCMonth() === m - 1 && c.getUTCDate() === d;
+};
+
+const maskWebhook = (url) => (url ? `…${url.slice(-6)}` : "");
+
+export default async (req) => {
+  if (!isAdmin(req)) return json({ error: "Senha incorreta" }, 401);
+
+  const birthdays = getStore("birthdays");
+  const config = getStore("config");
+
+  if (req.method === "GET") {
+    const { blobs } = await birthdays.list();
+    const items = await Promise.all(
+      blobs.map(({ key }) => birthdays.get(key, { type: "json" }))
+    );
+    items.sort((a, b) => a.date.localeCompare(b.date));
+
+    const webhook = (await config.get("webhook")) || "";
+    const messages = (await config.get("messages", { type: "json" })) || [];
+    return json({
+      items,
+      webhookMasked: maskWebhook(webhook),
+      hasWebhook: !!webhook,
+      messages,
+    });
+  }
+
+  if (req.method !== "POST") return json({ error: "Method not allowed" }, 405);
+
+  const body = await req.json();
+
+  switch (body.action) {
+    case "add-birthday": {
+      const { id, name, date } = body;
+      if (!ID_RE.test(id)) return json({ error: "ID inválido" }, 400);
+      if (!name || name.trim().length === 0 || name.length > 40)
+        return json({ error: "Nome inválido" }, 400);
+      if (!validDate(date)) return json({ error: "Data inválida" }, 400);
+      await birthdays.setJSON(id, { id, name: name.trim(), date });
+      return json({ ok: true });
+    }
+
+    case "delete-birthday": {
+      if (!ID_RE.test(body.id)) return json({ error: "ID inválido" }, 400);
+      await birthdays.delete(body.id);
+      return json({ ok: true });
+    }
+
+    case "set-webhook": {
+      const url = (body.url || "").trim();
+      if (!WEBHOOK_RE.test(url))
+        return json({ error: "Link de webhook inválido" }, 400);
+      await config.set("webhook", url);
+      return json({ ok: true });
+    }
+
+    case "add-message": {
+      const text = (body.text || "").trim();
+      if (!text) return json({ error: "Mensagem vazia" }, 400);
+      if (text.length > 300) return json({ error: "Máximo de 300 caracteres" }, 400);
+      const list = (await config.get("messages", { type: "json" })) || [];
+      if (list.length >= 50) return json({ error: "Limite de 50 mensagens" }, 400);
+      list.push(text);
+      await config.setJSON("messages", list);
+      return json({ ok: true });
+    }
+
+    case "delete-message": {
+      const list = (await config.get("messages", { type: "json" })) || [];
+      const i = Number(body.index);
+      if (!Number.isInteger(i) || i < 0 || i >= list.length)
+        return json({ error: "Índice inválido" }, 400);
+      list.splice(i, 1);
+      await config.setJSON("messages", list);
+      return json({ ok: true });
+    }
+
+    default:
+      return json({ error: "Ação inválida" }, 400);
+  }
+};
