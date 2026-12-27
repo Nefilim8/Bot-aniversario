@@ -80,6 +80,57 @@ export default async (req) => {
       return json({ ok: true });
     }
 
+    case "bulk-add": {
+      // Cada linha: Nome, ID, DD/MM/AAAA (vírgula, ponto e vírgula ou tab, que vem de planilha)
+      const linhas = String(body.text || "")
+        .split(/\r?\n/)
+        .map((l) => l.trim())
+        .filter(Boolean);
+      if (linhas.length === 0) return json({ error: "Cole pelo menos uma linha" }, 400);
+      if (linhas.length > 300) return json({ error: "Máximo de 300 linhas por vez" }, 400);
+
+      const adicionados = [];
+      const pulados = [];
+
+      for (const [i, linha] of linhas.entries()) {
+        const numero = i + 1;
+        const partes = linha.split(/[,;\t]/).map((s) => s.trim());
+        if (partes.length !== 3) {
+          pulados.push({ linha: numero, texto: linha, motivo: "Formato: Nome, ID, DD/MM/AAAA" });
+          continue;
+        }
+        const [name, id, dataTexto] = partes;
+
+        if (!name || name.length > 40) {
+          pulados.push({ linha: numero, texto: linha, motivo: "Nome inválido" });
+          continue;
+        }
+        if (!ID_RE.test(id)) {
+          pulados.push({ linha: numero, texto: linha, motivo: "ID inválido (17 a 20 números)" });
+          continue;
+        }
+        const data = lerData(dataTexto);
+        if (data.erro) {
+          pulados.push({ linha: numero, texto: linha, motivo: data.erro });
+          continue;
+        }
+        if (adicionados.some((a) => a.id === id)) {
+          pulados.push({ linha: numero, texto: linha, motivo: "ID repetido nesta lista" });
+          continue;
+        }
+        if (await birthdays.get(id, { type: "json" })) {
+          pulados.push({ linha: numero, texto: linha, motivo: "Este ID já está cadastrado" });
+          continue;
+        }
+
+        await birthdays.setJSON(id, { id, name, date: data.date, year: data.year });
+        adicionados.push({ id, name });
+      }
+
+      if (adicionados.length) await atualizarLista().catch(() => {});
+      return json({ ok: true, adicionados: adicionados.length, pulados });
+    }
+
     case "delete-birthday": {
       if (!ID_RE.test(body.id)) return json({ error: "ID inválido" }, 400);
       await birthdays.delete(body.id);
