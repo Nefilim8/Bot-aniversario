@@ -47,7 +47,7 @@ export default async (req) => {
     const entrada = i.data.options?.find((o) => o.name === "data")?.value || "";
 
     const data = lerData(entrada);
-    if (data.erro) return reply(`${data.erro} Exemplo: 15-07-1990 ou 15-07.`);
+    if (data.erro) return reply(`${data.erro} Exemplo: 15/07/1990 ou 15/07.`);
 
     const birthdays = getStore("birthdays");
     if (await birthdays.get(user.id, { type: "json" })) {
@@ -59,7 +59,7 @@ export default async (req) => {
     await atualizarLista().catch(() => {});
 
     const [mm, dd] = data.date.split("-");
-    const dataTexto = `${dd}-${mm}${data.year ? "-" + data.year : ""}`;
+    const dataTexto = `${dd}/${mm}${data.year ? "/" + data.year : ""}`;
     return reply(`Pronto, ${name}! Seu aniversário (${dataTexto}) foi salvo e já aparece na lista.`);
   }
 
