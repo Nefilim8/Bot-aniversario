@@ -1,7 +1,7 @@
 import { getStore } from "@netlify/blobs";
 
 // Use {name} para o nome da pessoa e {user} (ou {mention}) para marcá-la
-const DEFAULT_MESSAGES = [
+export const DEFAULT_MESSAGES = [
   "🎂 Hoje é dia de festa! Parabéns, {name}! Que seu dia seja incrível 🎉 {user}",
   "🥳 Mais um ano de vida pra {name}! Parabéns! {user}",
   "🎈 Hoje tem bolo, abraço e muita alegria: feliz aniversário, {name}! {user}",
