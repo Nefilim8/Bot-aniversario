@@ -70,7 +70,7 @@ async function postar(webhook, content, users = []) {
 // Envio de verdade: usado pelo agendamento e pelo botão "Enviar agora"
 export async function enviarHoje() {
   const { webhook, messages } = await carregarConfig();
-  if (!webhook) throw new Error("Webhook não configurado");
+  if (!webhook) throw new Error("Webhook dos parabéns não configurado");
   const { year: anoAtual } = dataBrasilia();
 
   const hoje = await aniversariantesHoje();
@@ -96,11 +96,20 @@ export async function simularHoje() {
   };
 }
 
-// Mensagem de teste no canal salvo
+// Teste: posta no canal dos parabéns uma mensagem de exemplo, como sairia de verdade.
+// Não marca ninguém: o nome usado é "Fulano", com 30 anos.
 export async function testarWebhook() {
-  const { webhook } = await carregarConfig();
-  if (!webhook) throw new Error("Webhook não configurado");
-  const ok = await postar(webhook, "🧪 Teste: o bot de aniversário está conectado a este canal.");
+  const { webhook, messages } = await carregarConfig();
+  if (!webhook) throw new Error("Webhook dos parabéns não configurado. Salve o link na aba Webhooks.");
+
+  const { year } = dataBrasilia();
+  const texto = pick(messages)
+    .replaceAll("{user}", "@Fulano")
+    .replaceAll("{mention}", "@Fulano")
+    .replaceAll("{name}", "Fulano")
+    .replaceAll("{idade}", "30");
+
+  const ok = await postar(webhook, `🧪 Teste: ${texto}`);
   if (!ok) throw new Error("O Discord recusou o webhook. Confira o link.");
   return true;
 }
