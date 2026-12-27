@@ -1,6 +1,7 @@
 import { getStore } from "@netlify/blobs";
 import { createHash, timingSafeEqual } from "node:crypto";
 import { enviarHoje, simularHoje, testarWebhook } from "../lib/envio.mjs";
+import { atualizarLista } from "../lib/lista.mjs";
 
 const isAdmin = (req) => {
   const given = req.headers.get("x-admin-secret") || "";
@@ -40,11 +41,14 @@ export default async (req) => {
     items.sort((a, b) => a.date.localeCompare(b.date));
 
     const webhook = (await config.get("webhook")) || "";
+    const lista = await config.get("lista", { type: "json" });
     const messages = (await config.get("messages", { type: "json" })) || [];
     return json({
       items,
       webhookMasked: maskWebhook(webhook),
       hasWebhook: !!webhook,
+      listaMasked: maskWebhook(lista?.url || ""),
+      hasLista: !!lista?.url,
       messages,
     });
   }
@@ -61,12 +65,14 @@ export default async (req) => {
         return json({ error: "Nome inválido" }, 400);
       if (!validDate(date)) return json({ error: "Data inválida" }, 400);
       await birthdays.setJSON(id, { id, name: name.trim(), date });
+      await atualizarLista().catch(() => {});
       return json({ ok: true });
     }
 
     case "delete-birthday": {
       if (!ID_RE.test(body.id)) return json({ error: "ID inválido" }, 400);
       await birthdays.delete(body.id);
+      await atualizarLista().catch(() => {});
       return json({ ok: true });
     }
 
@@ -76,6 +82,24 @@ export default async (req) => {
         return json({ error: "Link de webhook inválido" }, 400);
       await config.set("webhook", url);
       return json({ ok: true });
+    }
+
+    case "set-lista-webhook": {
+      const url = (body.url || "").trim();
+      if (!WEBHOOK_RE.test(url))
+        return json({ error: "Link de webhook inválido" }, 400);
+      // Link novo: as mensagens antigas ficam no canal anterior, então começa sem IDs
+      await config.setJSON("lista", { url, ids: [] });
+      const lista = await atualizarLista().catch((e) => ({ ok: false, motivo: e.message }));
+      return json({ ok: true, lista });
+    }
+
+    case "update-lista": {
+      try {
+        return json(await atualizarLista());
+      } catch (e) {
+        return json({ ok: false, motivo: e.message });
+      }
     }
 
     case "add-message": {
