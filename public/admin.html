@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex">
+  <title>Admin · Aniversários</title>
+  <style>
+    :root { --bg: #fafafa; --card: #fff; --text: #111; --muted: #777; --line: #e5e5e5; --accent: #111; --danger: #d64545; --ok: #2e9e5b; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg: #0e0e0e; --card: #161616; --text: #f2f2f2; --muted: #888; --line: #2a2a2a; --accent: #f2f2f2; }
+    }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: var(--bg); color: var(--text); font-family: system-ui, -apple-system, "Segoe UI", sans-serif; }
+    main { width: min(640px, 92vw); margin: 48px auto 80px; }
+    h1 { font-size: 1.3rem; font-weight: 600; margin: 0 0 20px; }
+    h2 { font-size: 1rem; font-weight: 600; margin: 0 0 4px; }
+    .sub { color: var(--muted); font-size: .85rem; margin: 0 0 14px; line-height: 1.4; }
+    input, textarea {
+      width: 100%; padding: 11px 14px; border-radius: 10px; font: inherit; font-size: .95rem;
+      border: 1px solid var(--line); background: var(--card); color: var(--text); outline: none;
+    }
+    textarea { resize: vertical; min-height: 70px; }
+    input:focus, textarea:focus { border-color: var(--accent); }
+    button {
+      padding: 10px 16px; border: 0; border-radius: 10px; cursor: pointer; white-space: nowrap;
+      background: var(--accent); color: var(--bg); font-weight: 600; font-size: .9rem;
+    }
+    button:disabled { opacity: .5; cursor: default; }
+    .row { display: flex; gap: 10px; align-items: center; }
+    .stack { display: grid; gap: 10px; }
+    .section { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 20px; margin-bottom: 18px; }
+    .list { margin-top: 14px; border-top: 1px solid var(--line); }
+    .item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
+    .item .texto { flex: 1; min-width: 0; word-break: break-word; font-size: .92rem; }
+    .meta { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+    .del { background: none; color: var(--danger); border: 1px solid var(--line); padding: 6px 10px; font-size: .8rem; }
+    .tabs { display: flex; gap: 6px; margin-bottom: 18px; flex-wrap: wrap; }
+    .tab { background: none; color: var(--muted); border: 1px solid var(--line); }
+    .tab.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+    .msg { font-size: .88rem; min-height: 1.2em; margin-top: 10px; }
+    .ok { color: var(--ok); }
+    .erro { color: var(--danger); }
+    .vazio { color: var(--muted); font-size: .88rem; margin: 14px 0 0; }
+    code { font-size: .85em; }
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Aniversários</h1>
+
+    <div id="login" class="section">
+      <div class="row">
+        <input id="senha" type="password" placeholder="Senha de admin" autocomplete="current-password">
+        <button id="entrar">Entrar</button>
+      </div>
+      <p id="loginMsg" class="msg erro"></p>
+    </div>
+
+    <div id="painel" class="hidden">
+      <nav class="tabs">
+        <button class="tab on" data-tab="aniv">Aniversários</button>
+        <button class="tab" data-tab="webhook">Webhook</button>
+        <button class="tab" data-tab="msgs">Mensagens</button>
+      </nav>
+
+      <section id="tab-aniv" class="section">
+        <h2>Adicionar</h2>
+        <p class="sub">Use para cadastrar alguém sem o formulário público, ou para corrigir uma data (apague e adicione de novo).</p>
+        <form id="formAniv" class="stack">
+          <input name="name" placeholder="Nome" maxlength="40" required autocomplete="off">
+          <input name="id" placeholder="ID do Discord (17 a 20 números)" inputmode="numeric" pattern="\d{17,20}" required autocomplete="off">
+          <input name="date" placeholder="MM-DD (ex: 07-15)" pattern="\d{2}-\d{2}" required autocomplete="off">
+          <div><button type="submit">Adicionar</button></div>
+        </form>
+        <p id="anivMsg" class="msg"></p>
+
+        <h2 style="margin-top:22px">Cadastros</h2>
+        <div id="total" class="sub"></div>
+        <div id="lista" class="list"></div>
+        <p id="vazio" class="vazio hidden">Nenhum cadastro ainda.</p>
+      </section>
+
+      <section id="tab-webhook" class="section hidden">
+        <h2>Link do webhook</h2>
+        <p class="sub">Cole o link do canal aqui. Ele fica guardado no servidor e não é mostrado inteiro. Para trocar, cole um novo.</p>
+        <p class="sub">Atual: <code id="whAtual">nenhum</code></p>
+        <form id="formWh" class="stack">
+          <input name="url" placeholder="https://discord.com/api/webhooks/..." required autocomplete="off">
+          <div><button type="submit">Salvar webhook</button></div>
+        </form>
+        <p id="whMsg" class="msg"></p>
+      </section>
+
+      <section id="tab-msgs" class="section hidden">
+        <h2>Mensagens de aniversário</h2>
+        <p class="sub">Uma é sorteada para cada aniversariante. Use <code>{mention}</code> para marcar a pessoa e <code>{name}</code> para o nome dela. Se a lista estiver vazia, o bot usa a mensagem padrão.</p>
+        <form id="formMsg" class="stack">
+          <textarea name="text" maxlength="300" placeholder="Ex: 🎉 Bora cantar parabéns pro {name}! {mention}" required></textarea>
+          <div><button type="submit">Adicionar mensagem</button></div>
+        </form>
+        <p id="msgMsg" class="msg"></p>
+        <div id="listaMsgs" class="list"></div>
+        <p id="vazioMsgs" class="vazio hidden">Nenhuma mensagem personalizada. Será usada a padrão.</p>
+      </section>
+    </div>
+  </main>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let senha = "";
+
+    const api = (body) =>
+      fetch("/.netlify/functions/admin", {
+        method: body ? "POST" : "GET",
+        headers: { "Content-Type": "application/json", "x-admin-secret": senha },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+
+    const setMsg = (el, texto, ok = false) => {
+      el.className = "msg " + (ok ? "ok" : "erro");
+      el.textContent = texto;
+    };
+
+    async function erroDe(res) {
+      try { return (await res.json()).error || "Erro"; } catch { return "Erro"; }
+    }
+
+    async function carregar() {
+      const res = await api();
+      if (!res.ok) {
+        setMsg($("loginMsg"), "Senha incorreta.");
+        return false;
+      }
+      const data = await res.json();
+      renderAniversarios(data.items);
+      $("whAtual").textContent = data.hasWebhook ? data.webhookMasked : "nenhum";
+      renderMensagens(data.messages);
+      $("login").classList.add("hidden");
+      $("painel").classList.remove("hidden");
+      return true;
+    }
+
+    function renderAniversarios(items) {
+      const lista = $("lista");
+      lista.textContent = "";
+      items.forEach((p) => {
+        const row = document.createElement("div");
+        row.className = "item";
+
+        const texto = document.createElement("div");
+        texto.className = "texto";
+        texto.textContent = p.name;
+        const sub = document.createElement("div");
+        sub.className = "meta";
+        sub.textContent = `${p.id} · ${p.date.split("-").reverse().join("/")}`;
+        texto.append(sub);
+
+        const del = document.createElement("button");
+        del.className = "del";
+        del.textContent = "Apagar";
+        del.onclick = async () => {
+          if (!confirm(`Apagar o aniversário de ${p.name}?`)) return;
+          const r = await api({ action: "delete-birthday", id: p.id });
+          if (r.ok) carregar();
+        };
+
+        row.append(texto, del);
+        lista.append(row);
+      });
+      $("total").textContent = `${items.length} cadastro(s)`;
+      $("vazio").classList.toggle("hidden", items.length > 0);
+    }
+
+    function renderMensagens(messages) {
+      const lista = $("listaMsgs");
+      lista.textContent = "";
+      messages.forEach((texto, i) => {
+        const row = document.createElement("div");
+        row.className = "item";
+
+        const t = document.createElement("div");
+        t.className = "texto";
+        t.textContent = texto;
+
+        const del = document.createElement("button");
+        del.className = "del";
+        del.textContent = "Apagar";
+        del.onclick = async () => {
+          const r = await api({ action: "delete-message", index: i });
+          if (r.ok) carregar();
+        };
+
+        row.append(t, del);
+        lista.append(row);
+      });
+      $("vazioMsgs").classList.toggle("hidden", messages.length > 0);
+    }
+
+    $("entrar").onclick = () => {
+      senha = $("senha").value;
+      carregar();
+    };
+    $("senha").addEventListener("keydown", (e) => {
+      if (e.key === "Enter") $("entrar").click();
+    });
+
+    document.querySelectorAll(".tab").forEach((btn) => {
+      btn.onclick = () => {
+        document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("on", b === btn));
+        ["aniv", "webhook", "msgs"].forEach((t) =>
+          $("tab-" + t).classList.toggle("hidden", btn.dataset.tab !== t)
+        );
+      };
+    });
+
+    $("formAniv").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const dados = Object.fromEntries(new FormData(e.target));
+      const res = await api({ action: "add-birthday", ...dados });
+      if (res.ok) {
+        setMsg($("anivMsg"), "Adicionado.", true);
+        e.target.reset();
+        carregar();
+      } else {
+        setMsg($("anivMsg"), await erroDe(res));
+      }
+    });
+
+    $("formWh").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const url = new FormData(e.target).get("url");
+      const res = await api({ action: "set-webhook", url });
+      if (res.ok) {
+        setMsg($("whMsg"), "Webhook salvo.", true);
+        e.target.reset();
+        carregar();
+      } else {
+        setMsg($("whMsg"), await erroDe(res));
+      }
+    });
+
+    $("formMsg").addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = new FormData(e.target).get("text");
+      const res = await api({ action: "add-message", text });
+      if (res.ok) {
+        setMsg($("msgMsg"), "Mensagem adicionada.", true);
+        e.target.reset();
+        carregar();
+      } else {
+        setMsg($("msgMsg"), await erroDe(res));
+      }
+    });
+  </script>
+</body>
+</html>
