@@ -38,10 +38,15 @@
     .tabs { display: flex; gap: 6px; margin-bottom: 18px; flex-wrap: wrap; }
     .tab { background: none; color: var(--muted); border: 1px solid var(--line); }
     .tab.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
+    .btn2 { background: none; color: var(--text); border: 1px solid var(--line); }
+    .btn2.perigo { color: var(--danger); }
     .msg { font-size: .88rem; min-height: 1.2em; margin-top: 10px; }
     .ok { color: var(--ok); }
     .erro { color: var(--danger); }
     .vazio { color: var(--muted); font-size: .88rem; margin: 14px 0 0; }
+    .saida { margin-top: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; font-size: .9rem; line-height: 1.6; }
+    .saida .linha { padding: 6px 0; border-bottom: 1px solid var(--line); }
+    .saida .linha:last-child { border-bottom: 0; }
     code { font-size: .85em; }
     .hidden { display: none !important; }
   </style>
@@ -63,6 +68,7 @@
         <button class="tab on" data-tab="aniv">Aniversários</button>
         <button class="tab" data-tab="webhook">Webhook</button>
         <button class="tab" data-tab="msgs">Mensagens</button>
+        <button class="tab" data-tab="teste">Teste</button>
       </nav>
 
       <section id="tab-aniv" class="section">
@@ -103,6 +109,27 @@
         <p id="msgMsg" class="msg"></p>
         <div id="listaMsgs" class="list"></div>
         <p id="vazioMsgs" class="vazio hidden">Nenhuma mensagem personalizada. Será usada a padrão.</p>
+      </section>
+
+      <section id="tab-teste" class="section hidden">
+        <h2>Modo de teste</h2>
+        <p class="sub">Nenhum desses botões altera os cadastros.</p>
+        <div class="stack">
+          <div>
+            <button class="btn2" id="btnSimular">Simular envio de hoje</button>
+            <p class="sub" style="margin:6px 0 0">Mostra quem faria aniversário hoje e a mensagem que sairia. Não posta nada.</p>
+          </div>
+          <div>
+            <button class="btn2" id="btnTesteWh">Mensagem de teste no canal</button>
+            <p class="sub" style="margin:6px 0 0">Posta uma mensagem de teste no canal do webhook salvo. Use para confirmar a ligação.</p>
+          </div>
+          <div>
+            <button class="btn2 perigo" id="btnEnviar">Enviar parabéns de hoje agora</button>
+            <p class="sub" style="margin:6px 0 0">Posta de verdade no canal. Use só se quiser disparar fora do horário.</p>
+          </div>
+        </div>
+        <p id="testeMsg" class="msg"></p>
+        <div id="saida" class="saida hidden"></div>
       </section>
     </div>
   </main>
@@ -209,7 +236,7 @@
     document.querySelectorAll(".tab").forEach((btn) => {
       btn.onclick = () => {
         document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("on", b === btn));
-        ["aniv", "webhook", "msgs"].forEach((t) =>
+        ["aniv", "webhook", "msgs", "teste"].forEach((t) =>
           $("tab-" + t).classList.toggle("hidden", btn.dataset.tab !== t)
         );
       };
@@ -253,6 +280,46 @@
         setMsg($("msgMsg"), await erroDe(res));
       }
     });
+
+    // ---- Modo de teste ----
+
+    function mostrarSaida(linhas) {
+      const box = $("saida");
+      box.textContent = "";
+      linhas.forEach((texto) => {
+        const l = document.createElement("div");
+        l.className = "linha";
+        l.textContent = texto;
+        box.append(l);
+      });
+      box.classList.remove("hidden");
+    }
+
+    $("btnSimular").onclick = async () => {
+      const res = await api({ action: "preview-today" });
+      if (!res.ok) return setMsg($("testeMsg"), await erroDe(res));
+      const d = await res.json();
+      setMsg($("testeMsg"), `Simulação de ${d.data}: ${d.aniversariantes.length} aniversariante(s).`, true);
+      if (d.aniversariantes.length === 0) return mostrarSaida(["Ninguém faz aniversário hoje."]);
+      mostrarSaida(d.aniversariantes.map((p) => `${p.name}: ${p.mensagem}`));
+    };
+
+    $("btnTesteWh").onclick = async () => {
+      const res = await api({ action: "test-webhook" });
+      if (res.ok) setMsg($("testeMsg"), "Mensagem de teste enviada. Confira o canal.", true);
+      else setMsg($("testeMsg"), await erroDe(res));
+    };
+
+    $("btnEnviar").onclick = async () => {
+      if (!confirm("Postar os parabéns de hoje no canal agora?")) return;
+      const res = await api({ action: "send-today" });
+      if (res.ok) {
+        const d = await res.json();
+        setMsg($("testeMsg"), `Enviadas ${d.enviados} de ${d.aniversariantes} mensagem(ns).`, true);
+      } else {
+        setMsg($("testeMsg"), await erroDe(res));
+      }
+    };
   </script>
 </body>
 </html>
