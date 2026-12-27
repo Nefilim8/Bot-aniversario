@@ -34,19 +34,21 @@
     .item { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); }
     .item .texto { flex: 1; min-width: 0; word-break: break-word; font-size: .92rem; }
     .meta { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
+    .aviso { color: var(--danger); font-size: .8rem; margin-top: 4px; }
     .del { background: none; color: var(--danger); border: 1px solid var(--line); padding: 6px 10px; font-size: .8rem; }
+    .btn2 { background: none; color: var(--text); border: 1px solid var(--line); }
+    .btn2.perigo { color: var(--danger); }
+    .edit { background: none; color: var(--text); border: 1px solid var(--line); padding: 6px 10px; font-size: .8rem; }
     .tabs { display: flex; gap: 6px; margin-bottom: 18px; flex-wrap: wrap; }
     .tab { background: none; color: var(--muted); border: 1px solid var(--line); }
     .tab.on { background: var(--accent); color: var(--bg); border-color: var(--accent); }
-    .btn2 { background: none; color: var(--text); border: 1px solid var(--line); }
-    .btn2.perigo { color: var(--danger); }
     .msg { font-size: .88rem; min-height: 1.2em; margin-top: 10px; }
     .ok { color: var(--ok); }
     .erro { color: var(--danger); }
-    .vazio { color: var(--muted); font-size: .88rem; margin: 14px 0 0; }
     .saida { margin-top: 14px; padding: 14px; border: 1px solid var(--line); border-radius: 10px; font-size: .9rem; line-height: 1.6; }
     .saida .linha { padding: 6px 0; border-bottom: 1px solid var(--line); }
     .saida .linha:last-child { border-bottom: 0; }
+    .vazio { color: var(--muted); font-size: .88rem; margin: 14px 0 0; }
     code { font-size: .85em; }
     .hidden { display: none !important; }
   </style>
@@ -111,14 +113,16 @@
 
       <section id="tab-msgs" class="section hidden">
         <h2>Mensagens de aniversário</h2>
-        <p class="sub">Uma é sorteada para cada aniversariante. Use <code>{mention}</code> para marcar a pessoa e <code>{name}</code> para o nome dela. Se a lista estiver vazia, o bot usa a mensagem padrão.</p>
+        <p class="sub">Uma é sorteada para cada aniversariante. Use <code>{name}</code> para o nome da pessoa e <code>{user}</code> para marcá-la (ela recebe a notificação). O exemplo abaixo de cada mensagem mostra como ela fica, com o nome <b>Fulano</b>.</p>
+        <p class="sub" id="modoMsgs"></p>
         <form id="formMsg" class="stack">
-          <textarea name="text" maxlength="300" placeholder="Ex: 🎉 Bora cantar parabéns pro {name}! {mention}" required></textarea>
+          <textarea name="text" maxlength="300" placeholder="Ex: 🎉 Bora cantar parabéns pro {name}! {user}" required></textarea>
           <div><button type="submit">Adicionar mensagem</button></div>
         </form>
         <p id="msgMsg" class="msg"></p>
         <div id="listaMsgs" class="list"></div>
-        <p id="vazioMsgs" class="vazio hidden">Nenhuma mensagem personalizada. Será usada a padrão.</p>
+        <div style="margin-top:14px"><button class="btn2" id="btnPadrao">Voltar para as mensagens padrão</button></div>
+        <p id="padraoMsg" class="msg"></p>
       </section>
 
       <section id="tab-teste" class="section hidden">
@@ -134,7 +138,7 @@
             <p class="sub" style="margin:6px 0 0">Posta uma mensagem de teste no canal dos parabéns. Use para confirmar a ligação.</p>
           </div>
           <div>
-            <button class="btn2perigo" id="btnEnviar">Enviar parabéns de hoje agora</button>
+            <button class="btn2 perigo" id="btnEnviar">Enviar parabéns de hoje agora</button>
             <p class="sub" style="margin:6px 0 0">Posta de verdade no canal. Use só se quiser disparar fora do horário.</p>
           </div>
           <div>
@@ -178,7 +182,7 @@
       renderAniversarios(data.items);
       $("whAtual").textContent = data.hasWebhook ? data.webhookMasked : "nenhum";
       $("listaAtual").textContent = data.hasLista ? data.listaMasked : "nenhum";
-      renderMensagens(data.messages);
+      renderMensagens(data.messages, data.usingDefault);
       $("login").classList.add("hidden");
       $("painel").classList.remove("hidden");
       return true;
@@ -215,7 +219,23 @@
       $("vazio").classList.toggle("hidden", items.length > 0);
     }
 
-    function renderMensagens(messages) {
+    // Mostra como a mensagem fica, trocando as marcações por um exemplo
+    const exemplo = (t) =>
+      t.replaceAll("{user}", "@Fulano").replaceAll("{mention}", "@Fulano").replaceAll("{name}", "Fulano");
+
+    // Avisos sobre o que está faltando na mensagem
+    function avisos(t) {
+      const a = [];
+      if (!/\{user\}|\{mention\}/.test(t)) a.push("Esta mensagem não marca ninguém. Inclua {user}.");
+      if (!/\{name\}/.test(t)) a.push("Esta mensagem não tem o nome da pessoa. Inclua {name}.");
+      return a;
+    }
+
+    function renderMensagens(messages, usandoPadrao) {
+      $("modoMsgs").textContent = usandoPadrao
+        ? "Você está usando as mensagens padrão. Se editar uma, a lista passa a ser só sua."
+        : `${messages.length} mensagem(ns) personalizada(s).`;
+
       const lista = $("listaMsgs");
       lista.textContent = "";
       messages.forEach((texto, i) => {
@@ -224,20 +244,42 @@
 
         const t = document.createElement("div");
         t.className = "texto";
-        t.textContent = texto;
+        const cru = document.createElement("div");
+        cru.textContent = texto;
+        const ex = document.createElement("div");
+        ex.className = "meta";
+        ex.textContent = "Exemplo: " + exemplo(texto);
+        t.append(cru, ex);
+        avisos(texto).forEach((a) => {
+          const w = document.createElement("div");
+          w.className = "aviso";
+          w.textContent = "⚠ " + a;
+          t.append(w);
+        });
+
+        const edit = document.createElement("button");
+        edit.className = "edit";
+        edit.textContent = "Editar";
+        edit.onclick = async () => {
+          const novo = prompt("Edite a mensagem. Use {name} para o nome e {user} para marcar a pessoa.", texto);
+          if (novo === null || novo.trim() === "" || novo.trim() === texto) return;
+          const r = await api({ action: "update-message", index: i, text: novo });
+          if (r.ok) carregar();
+          else alert(await erroDe(r));
+        };
 
         const del = document.createElement("button");
         del.className = "del";
         del.textContent = "Apagar";
         del.onclick = async () => {
+          if (!confirm("Apagar esta mensagem?")) return;
           const r = await api({ action: "delete-message", index: i });
           if (r.ok) carregar();
         };
 
-        row.append(t, del);
+        row.append(t, edit, del);
         lista.append(row);
       });
-      $("vazioMsgs").classList.toggle("hidden", messages.length > 0);
     }
 
     $("entrar").onclick = () => {
@@ -315,6 +357,17 @@
         setMsg($("msgMsg"), await erroDe(res));
       }
     });
+
+    $("btnPadrao").onclick = async () => {
+      if (!confirm("Voltar a usar só as mensagens padrão? As suas serão apagadas.")) return;
+      const res = await api({ action: "reset-messages" });
+      if (res.ok) {
+        setMsg($("padraoMsg"), "Voltou às mensagens padrão.", true);
+        carregar();
+      } else {
+        setMsg($("padraoMsg"), await erroDe(res));
+      }
+    };
 
     // ---- Modo de teste ----
 
