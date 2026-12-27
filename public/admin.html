@@ -35,6 +35,7 @@
     .item .texto { flex: 1; min-width: 0; word-break: break-word; font-size: .92rem; }
     .meta { color: var(--muted); font-size: .8rem; font-variant-numeric: tabular-nums; }
     .aviso { color: var(--danger); font-size: .8rem; margin-top: 4px; }
+    .dica { color: var(--muted); font-size: .8rem; margin-top: 4px; }
     .del { background: none; color: var(--danger); border: 1px solid var(--line); padding: 6px 10px; font-size: .8rem; }
     .btn2 { background: none; color: var(--text); border: 1px solid var(--line); }
     .btn2.perigo { color: var(--danger); }
@@ -75,11 +76,11 @@
 
       <section id="tab-aniv" class="section">
         <h2>Adicionar</h2>
-        <p class="sub">Use para cadastrar alguém sem o formulário público. Para corrigir uma data, apague o cadastro e adicione de novo.</p>
+        <p class="sub">Use para cadastrar alguém sem o formulário público. O ano é opcional; se informar, a idade pode aparecer nas mensagens. Para corrigir uma data, apague o cadastro e adicione de novo.</p>
         <form id="formAniv" class="stack">
           <input name="name" placeholder="Nome" maxlength="40" required autocomplete="off">
           <input name="id" placeholder="ID do Discord (17 a 20 números)" inputmode="numeric" pattern="\d{17,20}" required autocomplete="off">
-          <input name="date" placeholder="DD/MM (ex: 15/07)" pattern="\d{2}/\d{2}" required autocomplete="off">
+          <input name="date" placeholder="DD-MM-AAAA (ex: 15-07-1990)" pattern="\d{1,2}[-/]\d{1,2}([-/]\d{4})?" required autocomplete="off">
           <div><button type="submit">Adicionar</button></div>
         </form>
         <p id="anivMsg" class="msg"></p>
@@ -113,10 +114,10 @@
 
       <section id="tab-msgs" class="section hidden">
         <h2>Mensagens de aniversário</h2>
-        <p class="sub">Uma é sorteada para cada aniversariante. Use <code>{name}</code> para o nome da pessoa e <code>{user}</code> para marcá-la (ela recebe a notificação). O exemplo abaixo de cada mensagem mostra como ela fica, com o nome <b>Fulano</b>.</p>
+        <p class="sub">Uma é sorteada para cada aniversariante. Use <code>{name}</code> para o nome, <code>{user}</code> para marcar a pessoa (ela recebe a notificação) e <code>{idade}</code> para a idade, que só aparece para quem informou o ano. O exemplo abaixo de cada mensagem mostra como ela fica, com <b>Fulano</b> fazendo 30 anos.</p>
         <p class="sub" id="modoMsgs"></p>
         <form id="formMsg" class="stack">
-          <textarea name="text" maxlength="300" placeholder="Ex: 🎉 Bora cantar parabéns pro {name}! {user}" required></textarea>
+          <textarea name="text" maxlength="300" placeholder="Ex: 🎉 Parabéns, {name}! Hoje você completa {idade} anos! {user}" required></textarea>
           <div><button type="submit">Adicionar mensagem</button></div>
         </form>
         <p id="msgMsg" class="msg"></p>
@@ -143,7 +144,7 @@
           </div>
           <div>
             <button class="btn2" id="btnRegistrar">Registrar comando /aniversario</button>
-            <p class="sub" style="margin:6px 0 0">Faça uma vez, depois que o app estiver no servidor. Pode levar até 1 hora para o comando aparecer no Discord.</p>
+            <p class="sub" style="margin:6px 0 0">Use de novo para atualizar a descrição do comando (agora pede o ano opcional). Pode levar até 1 hora para aparecer no Discord.</p>
           </div>
         </div>
         <p id="testeMsg" class="msg"></p>
@@ -171,12 +172,6 @@
     async function erroDe(res) {
       try { return (await res.json()).error || "Erro"; } catch { return "Erro"; }
     }
-
-    // Converte DD/MM (como o usuário digita) para MM-DD (formato guardado no sistema)
-    const paraSistema = (v) => {
-      const m = v.trim().match(/^(\d{2})\/(\d{2})$/);
-      return m ? `${m[2]}-${m[1]}` : v;
-    };
 
     async function carregar() {
       const res = await api();
@@ -206,7 +201,8 @@
         texto.textContent = p.name;
         const sub = document.createElement("div");
         sub.className = "meta";
-        sub.textContent = `${p.id} · ${p.date.split("-").reverse().join("/")}`;
+        const [mm, dd] = p.date.split("-");
+        sub.textContent = `${p.id} · ${dd}-${mm}${p.year ? "-" + p.year : ""}`;
         texto.append(sub);
 
         const del = document.createElement("button");
@@ -227,7 +223,10 @@
 
     // Mostra como a mensagem fica, trocando as marcações por um exemplo
     const exemplo = (t) =>
-      t.replaceAll("{user}", "@Fulano").replaceAll("{mention}", "@Fulano").replaceAll("{name}", "Fulano");
+      t.replaceAll("{user}", "@Fulano")
+        .replaceAll("{mention}", "@Fulano")
+        .replaceAll("{name}", "Fulano")
+        .replaceAll("{idade}", "30");
 
     // Avisos sobre o que está faltando na mensagem
     function avisos(t) {
@@ -262,12 +261,18 @@
           w.textContent = "⚠ " + a;
           t.append(w);
         });
+        if (/\{idade\}/.test(texto)) {
+          const d = document.createElement("div");
+          d.className = "dica";
+          d.textContent = "Usa {idade}: quem não informou o ano recebe a frase sem a idade.";
+          t.append(d);
+        }
 
         const edit = document.createElement("button");
         edit.className = "edit";
         edit.textContent = "Editar";
         edit.onclick = async () => {
-          const novo = prompt("Edite a mensagem. Use {name} para o nome e {user} para marcar a pessoa.", texto);
+          const novo = prompt("Edite a mensagem. Use {name} para o nome, {user} para marcar e {idade} para a idade.", texto);
           if (novo === null || novo.trim() === "" || novo.trim() === texto) return;
           const r = await api({ action: "update-message", index: i, text: novo });
           if (r.ok) carregar();
@@ -308,7 +313,6 @@
     $("formAniv").addEventListener("submit", async (e) => {
       e.preventDefault();
       const dados = Object.fromEntries(new FormData(e.target));
-      dados.date = paraSistema(dados.date);
       const res = await api({ action: "add-birthday", ...dados });
       if (res.ok) {
         setMsg($("anivMsg"), "Adicionado.", true);
