@@ -123,6 +123,39 @@ export default async (req) => {
       return json({ ok: true });
     }
 
+    // ---- Comando do Discord ----
+
+    case "register-command": {
+      // Registra o /aniversario no Discord. Feito uma vez; pode levar até 1 hora para aparecer.
+      const res = await fetch(
+        `https://discord.com/api/v10/applications/${process.env.DISCORD_APP_ID}/commands`,
+        {
+          method: "PUT",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bot ${process.env.DISCORD_BOT_TOKEN}`,
+          },
+          body: JSON.stringify([
+            {
+              name: "aniversario",
+              description: "Cadastra seu aniversário",
+              options: [
+                {
+                  type: 3, // texto
+                  name: "data",
+                  description: "Dia e mês, ex: 15/07",
+                  required: true,
+                },
+              ],
+            },
+          ]),
+        }
+      );
+      if (!res.ok)
+        return json({ error: `Discord recusou o comando (erro ${res.status})` }, 400);
+      return json({ ok: true });
+    }
+
     // ---- Modo de teste ----
 
     case "test-webhook": {
