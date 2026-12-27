@@ -80,7 +80,7 @@
         <form id="formAniv" class="stack">
           <input name="name" placeholder="Nome" maxlength="40" required autocomplete="off">
           <input name="id" placeholder="ID do Discord (17 a 20 números)" inputmode="numeric" pattern="\d{17,20}" required autocomplete="off">
-          <input name="date" placeholder="DD-MM-AAAA (ex: 15-07-1990)" pattern="\d{1,2}[-/]\d{1,2}([-/]\d{4})?" required autocomplete="off">
+          <input name="date" placeholder="DD/MM/AAAA (ex: 15/07/1990)" pattern="\d{1,2}/\d{1,2}(/\d{4})?" required autocomplete="off">
           <div><button type="submit">Adicionar</button></div>
         </form>
         <p id="anivMsg" class="msg"></p>
@@ -144,7 +144,7 @@
           </div>
           <div>
             <button class="btn2" id="btnRegistrar">Registrar comando /aniversario</button>
-            <p class="sub" style="margin:6px 0 0">Use de novo para atualizar a descrição do comando (agora pede o ano opcional). Pode levar até 1 hora para aparecer no Discord.</p>
+            <p class="sub" style="margin:6px 0 0">Use de novo para atualizar a descrição do comando. Pode levar até 1 hora para aparecer no Discord.</p>
           </div>
         </div>
         <p id="testeMsg" class="msg"></p>
@@ -202,7 +202,7 @@
         const sub = document.createElement("div");
         sub.className = "meta";
         const [mm, dd] = p.date.split("-");
-        sub.textContent = `${p.id} · ${dd}-${mm}${p.year ? "-" + p.year : ""}`;
+        sub.textContent = `${p.id} · ${dd}/${mm}${p.year ? "/" + p.year : ""}`;
         texto.append(sub);
 
         const del = document.createElement("button");
