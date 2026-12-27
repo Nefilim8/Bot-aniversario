@@ -1,6 +1,7 @@
 import { getStore } from "@netlify/blobs";
 
-// Use {name} para o nome da pessoa e {user} (ou {mention}) para marcá-la
+// Use {name} para o nome, {user} (ou {mention}) para marcar a pessoa
+// e {idade} para a idade (só sai se a pessoa informou o ano)
 export const DEFAULT_MESSAGES = [
   "🎂 Hoje é dia de festa! Parabéns, {name}! Que seu dia seja incrível 🎉 {user}",
   "🥳 Mais um ano de vida pra {name}! Parabéns! {user}",
@@ -24,11 +25,14 @@ const dataBrasilia = () => {
   return { month: now.getMonth() + 1, day: now.getDate(), year: now.getFullYear() };
 };
 
-const montar = (modelo, p) =>
-  modelo
+const montar = (modelo, p, anoAtual) => {
+  const idade = p.year ? String(anoAtual - p.year) : "";
+  return modelo
     .replaceAll("{user}", `<@${p.id}>`)
     .replaceAll("{mention}", `<@${p.id}>`)
-    .replaceAll("{name}", p.name);
+    .replaceAll("{name}", p.name)
+    .replaceAll("{idade}", idade);
+};
 
 async function carregarConfig() {
   const cfg = getStore("config");
@@ -44,12 +48,12 @@ async function aniversariantesHoje() {
   const { blobs } = await birthdays.list();
   const hoje = [];
   for (const { key } of blobs) {
-    const { id, name, date } = await birthdays.get(key, { type: "json" });
+    const { id, name, date, year: anoNasc } = await birthdays.get(key, { type: "json" });
     const [m, d] = date.split("-").map(Number);
     const isMatch =
       m === month &&
       (d === day || (m === 2 && d === 29 && day === 28 && !isLeap(year)));
-    if (isMatch) hoje.push({ id, name });
+    if (isMatch) hoje.push({ id, name, year: anoNasc ?? null });
   }
   return hoje;
 }
@@ -67,11 +71,12 @@ async function postar(webhook, content, users = []) {
 export async function enviarHoje() {
   const { webhook, messages } = await carregarConfig();
   if (!webhook) throw new Error("Webhook não configurado");
+  const { year: anoAtual } = dataBrasilia();
 
   const hoje = await aniversariantesHoje();
   let enviados = 0;
   for (const p of hoje) {
-    if (await postar(webhook, montar(pick(messages), p), [p.id])) enviados++;
+    if (await postar(webhook, montar(pick(messages), p, anoAtual), [p.id])) enviados++;
   }
   return { aniversariantes: hoje.length, enviados };
 }
@@ -79,14 +84,14 @@ export async function enviarHoje() {
 // Simulação: não envia nada, só mostra o que sairia hoje
 export async function simularHoje() {
   const { messages } = await carregarConfig();
-  const { month, day } = dataBrasilia();
+  const { month, day, year: anoAtual } = dataBrasilia();
   const hoje = await aniversariantesHoje();
   return {
-    data: `${String(day).padStart(2, "0")}/${String(month).padStart(2, "0")}`,
+    data: `${String(day).padStart(2, "0")}-${String(month).padStart(2, "0")}`,
     aniversariantes: hoje.map((p) => ({
       name: p.name,
       id: p.id,
-      mensagem: montar(pick(messages), p),
+      mensagem: montar(pick(messages), p, anoAtual),
     })),
   };
 }
