@@ -172,7 +172,7 @@ export default async (req) => {
                 {
                   type: 3,
                   name: "data",
-                  description: "Dia-mês-ano (ano opcional). Ex: 15-07-1990",
+                  description: "Dia/mês/ano (ano opcional). Ex: 15/07/1990",
                   required: true,
                 },
               ],
